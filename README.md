@@ -1,17 +1,30 @@
 # Cloud IAM Lab (AWS): securing an account where identity is the perimeter
 
-> **Status: all six phases complete.** The AWS
-> counterpart of the Azure Cloud IAM Lab, built stage for stage to show the same
-> controls across two clouds. The plan and the six phase guides are in
-> [docs/](docs/README.md); the results of each completed phase are below and in
-> `evidence/`.
+A bank-style AWS account built so that a compromised login is contained and seen:
+no standing privilege, administrative access elevated just in time through MFA, data
+closed by default, and a five-technique attack simulation that proves each control
+holds. Built as code across six phases, with every claim cited to evidence.
+
+### ▶ Live portfolio site: https://amitdeb00731.github.io/cloud-iam-lab-aws/
+
+An interactive walkthrough: the architecture and trust boundaries, each phase with
+how it was proven, the five-technique attack simulation scored against MITRE ATT&CK,
+the before and after posture, and the controls mapped to industry frameworks.
+
+## Start here
+
+| If you are a... | Read |
+| --- | --- |
+| Recruiter or reviewer, short on time | the [live site](https://amitdeb00731.github.io/cloud-iam-lab-aws/), then the results table below |
+| Risk, audit or governance reader | [`report/business-report.md`](report/business-report.md) and [`report/iam-model.md`](report/iam-model.md) |
+| Engineer | the six phase guides in [`docs/`](docs/README.md), the Terraform in [`iac/terraform/`](iac/terraform/), and the detections in [`detections/`](detections/README.md) |
 
 ## The business problem
 
-Banks run large estates on AWS, and in the cloud the perimeter is identity, not
-the network. Most cloud incidents start with a credential: it is sprayed,
-phished, or found over-privileged, and from there an attacker reaches data or
-takes control of the account.
+Banks run large estates on AWS, and in the cloud the perimeter is identity, not the
+network. Most cloud incidents start with a credential: it is sprayed, phished, or
+found over-privileged, and from there an attacker reaches data or takes control of the
+account. Once an attacker holds a valid login, network defences are largely bypassed.
 
 This project asks: **if an identity were compromised in an AWS account, would the
 controls hold, and would I see it happen?**
@@ -25,15 +38,15 @@ controls hold, and would I see it happen?**
 - **Data protection:** an S3 bucket reachable only by an IAM principal over a VPC
   endpoint, encrypted with a KMS customer-managed key, with a data-classification
   model.
-- **Visibility:** CloudTrail centralised and queried with Athena, GuardDuty added
-  for managed detections, events routed with EventBridge, and a documented
-  telemetry coverage table.
+- **Visibility:** CloudTrail centralised and queried with Athena, GuardDuty for
+  managed detections, events routed with EventBridge, and a documented telemetry
+  coverage table.
 - **Detection engineering:** five cloud attack techniques validated against test
   identities, each mapped to MITRE ATT&CK, with an Athena detection and a portable
   Sigma version, scored honestly.
-- **Governance:** Security Hub score measured before and after, an access review
-  using IAM Access Analyzer, and risk communication framed against UK operational
-  resilience (PRA/FCA).
+- **Governance:** a Security Hub score measured before and after (53 to 95 per cent),
+  an access review using IAM Access Analyzer, and risk communication framed against UK
+  operational resilience (PRA/FCA).
 
 ## Architecture
 
@@ -41,7 +54,7 @@ controls hold, and would I see it happen?**
 flowchart LR
   subgraph ORG["AWS Organizations + IAM roles"]
     P["Operator + lab roles<br/>admin elevated just in time"]
-    ROOT["Root user<br/>credential-less, centralized root access"]
+    ROOT["Root user<br/>credential-less"]
     SCP["SCPs + IAM conditions<br/>MFA, UK-only, one Region"]
   end
   subgraph ACCT["AWS account (eu-north-1)"]
@@ -53,54 +66,13 @@ flowchart LR
   KMS --> S3
   P -. "sign-in / API logs" .-> CT
   S3 -. "data events" .-> CT
-  SH["Security Hub<br/>security score"] --> ACCT
 ```
 
-A full set of system, flow, data-protection, visibility, detection, posture and
-trust-boundary diagrams is in
-[docs/architecture-diagrams.md](docs/architecture-diagrams.md). The plan and
-rationale are in the [Build 2 on AWS guides](docs/README.md).
+The full set of topology, identity-flow, data-protection, visibility, detection,
+posture and trust-boundary diagrams is in
+[docs/architecture-diagrams.md](docs/architecture-diagrams.md).
 
-### Trust boundaries
-
-What an action must cross to reach the data, and the control guarding each boundary:
-
-```mermaid
-flowchart TB
-  subgraph INET["Untrusted: public internet"]
-    ATTACKER["Anonymous or stolen-credential actor"]
-  end
-  subgraph ORGB["Organisation boundary: management account"]
-    SCPZ["SCP guardrails<br/>Region, MFA, no-disable-security"]
-    subgraph ACCTB["Account boundary: Curiosity Unlocked"]
-      IDB["Identity boundary<br/>operator plus MFA-gated roles, no standing admin"]
-      subgraph NETB["Network boundary: VPC, no internet gateway"]
-        EP["S3 gateway endpoint"]
-      end
-      subgraph DATAB["Data boundary"]
-        BKT["S3 bucket: BPA, TLS-only, prefix policy"]
-        KEYB["KMS CMK, the decryption control point"]
-      end
-      LOGB["Audit boundary<br/>CloudTrail, Athena, GuardDuty"]
-    end
-  end
-
-  ATTACKER -->|"must pass"| SCPZ
-  SCPZ --> IDB
-  IDB -->|"MFA plus AssumeRole"| EP
-  EP --> BKT
-  KEYB -->|"guards"| BKT
-  IDB -. "all actions logged" .-> LOGB
-```
-
-## Results
-
-Each completed phase is written up in its guide under `docs/`, with evidence in
-`evidence/`. The Security Hub posture score moved from a 53 percent baseline to 95
-percent after remediation (318 controls passed, 17 failed, the 17 being the
-documented accepted set of paid or not-applicable controls); the before and after
-scores and the honest reading of the figure are in
-[docs/05-posture.md](docs/05-posture.md).
+## Phases
 
 | Phase | Focus | Status |
 | --- | --- | --- |
@@ -111,35 +83,57 @@ scores and the honest reading of the figure are in
 | 5 | Posture and access review (Security Hub before/after) | Complete |
 | 6 | Report (incident report, IAM model, business report) | Complete |
 
+## Results
+
+A controlled exercise ran five attacker techniques against the account's test
+identities, in the order a real intrusion would follow:
+
+| Attacker move | MITRE ATT&CK | Result |
+| --- | --- | --- |
+| Password spraying | T1110.003 | Detected |
+| Valid account from an unusual source | T1078.004 | Partial (managed detection; reason stated) |
+| Admin granted outside the JIT path | T1098.003 | Detected |
+| New long-lived credential | T1098.001 | Detected |
+| Confidential data read after an exposure change | T1530 | Detected |
+
+The Security Hub posture score moved from a 53 per cent baseline to 95 per cent after
+remediation (318 controls passed, 17 the documented accepted set of paid or
+not-applicable controls). The honest reading of the figure is in
+[docs/05-posture.md](docs/05-posture.md).
+
 ## Repository layout
 
 ```
-cloud-iam-lab-aws/
-├─ docs/           the plan and the six phase guides
-├─ iac/terraform/  the environment as code (S3, KMS, VPC, posture, remediation)
-├─ detections/
-│  ├─ aws/         Athena SQL and EventBridge patterns
-│  └─ sigma/       portable versions of each detection
-├─ config/         IAM role and policy definitions and SCPs, as JSON
-├─ scripts/        repeatable, benign validation scripts
-├─ evidence/       per-phase evidence, alert records, coverage matrix
-├─ report/         incident report, IAM model, business report (Phase 6)
-└─ lab-notes.md    engineering log: the decisions and fixes behind the build
+docs/            the plan and the six phase guides, plus architecture diagrams
+iac/terraform/   the environment as code (S3, KMS, VPC, posture, remediation)
+detections/
+  aws/           Athena SQL and EventBridge patterns
+  sigma/         portable versions of each detection
+config/          IAM role and policy definitions and SCPs, as JSON
+evidence/        per-phase evidence, alert records, coverage matrix
+report/          incident report, IAM model, business report
 ```
 
 ## Scope and safety
 
 Everything runs in an AWS account I own, using test identities and synthetic data
-only, in a single European Region (`eu-north-1`, the Region left open by the
-account's region-restriction guardrail). The detection validation runs harmless
-actions against my own test identities to confirm each detection fires. No real
-credentials, personal data, or production systems are involved. Cost is held with
-a USD 10 budget, one Region, no EC2, and the paid services (GuardDuty, Security
-Hub, Config) enabled only for the detection and posture window.
+only, in a single European Region (`eu-north-1`). The detection validation runs
+harmless actions against my own test identities to confirm each detection fires. No
+real credentials, personal data, or production systems are involved. The access model
+uses IAM roles with one base credential because the account could not expose Identity
+Center permission sets; a production landing zone would front it with a central
+identity provider. The posture figure measures improvement against best practice, not
+compliance. These limitations are documented, not hidden, in
+[`report/iam-model.md`](report/iam-model.md).
+
+## A note on records
+
+The detailed engineering lab notes (the gritty troubleshooting log) are kept in the
+private working record rather than here, so this repository reads as a clean project
+demonstration. Every claim is cited to evidence under `evidence/`.
 
 ## About me
 
-Built by **Amit Kiran Deb**, MSc graduate (results November 2026) with a
-background in OT security (IEC 62443, Purdue model), aiming at cyber security and
-technology risk roles in financial services.
-[GitHub](https://github.com/Amitdeb00731) · [LinkedIn](https://www.linkedin.com/in/amit-deb-038b642b5/)
+Built by **Amit Kiran Deb**, MSc graduate with a background in OT security (IEC 62443,
+Purdue model), aiming at cyber security and technology-risk roles in financial
+services. [GitHub](https://github.com/Amitdeb00731) · [LinkedIn](https://www.linkedin.com/in/amit-deb-038b642b5/)

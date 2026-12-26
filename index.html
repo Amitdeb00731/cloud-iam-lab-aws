@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloud IAM Lab (AWS) — identity is the perimeter</title>
+<meta name="description" content="A bank-style AWS account where identity is the perimeter: no standing privilege, just-in-time admin, data closed by default, and a five-technique attack simulation that proves the controls hold and the activity is seen. Posture measured 53 to 95 per cent.">
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c232c; --border:#30363d;
+    --text:#e6edf3; --muted:#9aa5b1; --accent:#58a6ff; --accent2:#2dd4bf;
+    --detected:#3fb950; --partial:#e3b341; --prevent:#bc8cff;
+    --ok:#3fb950; --radius:14px; --max:1080px;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--text);line-height:1.6;-webkit-font-smoothing:antialiased}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:var(--max);margin:0 auto;padding:0 20px}
+  h1,h2,h3{line-height:1.25;font-weight:700}
+  h2{font-size:1.6rem;margin:0 0 6px}
+  .section{padding:64px 0;border-top:1px solid var(--border)}
+  .section .lead{color:var(--muted);max-width:72ch;margin:0 0 28px}
+  nav{position:sticky;top:0;z-index:50;background:rgba(13,17,23,.85);backdrop-filter:blur(8px);border-bottom:1px solid var(--border)}
+  nav .wrap{display:flex;align-items:center;gap:18px;height:56px}
+  nav .brand{font-weight:700;margin-right:auto;font-size:.98rem}
+  nav .brand span{color:var(--accent2)}
+  nav a.link{color:var(--muted);font-size:.9rem}
+  nav a.link:hover{color:var(--text);text-decoration:none}
+  nav .ghb{border:1px solid var(--border);padding:6px 12px;border-radius:8px;color:var(--text);font-size:.85rem}
+  @media(max-width:880px){nav a.link{display:none}}
+  .hero{padding:72px 0 56px;background:
+    radial-gradient(1000px 420px at 78% -8%,rgba(45,212,191,.16),transparent 60%),
+    radial-gradient(760px 360px at 8% 0%,rgba(88,166,255,.14),transparent 55%)}
+  .hero .kick{color:var(--accent2);font-weight:600;letter-spacing:.08em;text-transform:uppercase;font-size:.78rem;margin-bottom:14px}
+  .hero h1{font-size:2.6rem;margin:0 0 16px;letter-spacing:-.02em}
+  @media(max-width:620px){.hero h1{font-size:1.95rem}}
+  .hero p.sub{font-size:1.18rem;color:var(--muted);max-width:66ch;margin:0 0 26px}
+  .chips{display:flex;flex-wrap:wrap;gap:10px;margin:26px 0 30px}
+  .chip{background:var(--panel);border:1px solid var(--border);border-radius:999px;padding:8px 15px;font-size:.86rem}
+  .chip b{color:var(--accent2)}
+  .btns{display:flex;flex-wrap:wrap;gap:12px}
+  .btn{display:inline-block;padding:11px 20px;border-radius:10px;font-weight:600;font-size:.92rem}
+  .btn.primary{background:var(--accent);color:#06121f}
+  .btn.primary:hover{text-decoration:none;filter:brightness(1.08)}
+  .btn.ghost{border:1px solid var(--border);color:var(--text)}
+  .btn.ghost:hover{text-decoration:none;border-color:var(--accent)}
+  .note{font-size:.82rem;color:var(--muted);margin-top:16px}
+  .grid{display:grid;gap:16px}
+  .grid.cols4{grid-template-columns:repeat(4,1fr)}
+  .grid.cols2{grid-template-columns:repeat(2,1fr)}
+  @media(max-width:860px){.grid.cols4{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:560px){.grid.cols4,.grid.cols2{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:20px}
+  .card h3{margin:0 0 8px;font-size:1.04rem}
+  .card p{margin:0;color:var(--muted);font-size:.92rem}
+  .card .ico{font-size:1.4rem;margin-bottom:8px;display:block}
+  .diagram{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:22px;overflow:auto}
+  .mermaid{display:flex;justify-content:center}
+  figcaption{color:var(--muted);font-size:.85rem;margin-top:10px;text-align:center}
+  .rail{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 14px}
+  .pnode{flex:0 0 auto;min-width:122px;cursor:pointer;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px;text-align:left;transition:.15s;color:var(--text)}
+  .pnode:hover{border-color:var(--accent)}
+  .pnode.active{border-color:var(--accent);background:var(--panel2);box-shadow:0 0 0 1px var(--accent) inset}
+  .pnode .n{font-size:.74rem;color:var(--muted)}
+  .pnode .t{font-weight:600;font-size:.86rem;margin-top:2px}
+  .pnode .dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-top:9px;background:var(--accent2)}
+  .detail{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:26px;margin-top:6px}
+  .detail .head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+  .detail h3{margin:0;font-size:1.3rem}
+  .tag{font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:4px 10px;border-radius:999px;border:1px solid var(--accent2);color:var(--accent2)}
+  .dl{display:grid;grid-template-columns:120px 1fr;gap:10px 18px;margin-top:14px}
+  @media(max-width:560px){.dl{grid-template-columns:1fr}.dl dt{margin-top:8px}}
+  .dl dt{font-weight:600;color:var(--accent2);font-size:.9rem}
+  .dl dd{margin:0;color:var(--text);font-size:.95rem}
+  .tablewrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius)}
+  table{border-collapse:collapse;width:100%;font-size:.88rem;min-width:640px}
+  th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--border);vertical-align:top}
+  th{background:var(--panel2);color:var(--text);font-weight:600}
+  td{color:var(--muted)}
+  td b{color:var(--text);font-weight:600}
+  .score{font-weight:700;font-size:.8rem}
+  .score.detected{color:var(--detected)}
+  .score.partial{color:var(--partial)}
+  .legend{display:flex;flex-wrap:wrap;gap:16px;margin:0 0 22px;font-size:.85rem;color:var(--muted)}
+  .legend span{display:inline-flex;align-items:center;gap:7px}
+  .sw{width:11px;height:11px;border-radius:3px;display:inline-block}
+  .posture{display:flex;flex-wrap:wrap;gap:20px;align-items:center;margin-top:8px}
+  .bars{flex:1 1 320px;min-width:280px}
+  .bar{margin:10px 0}
+  .bar .lab{display:flex;justify-content:space-between;font-size:.84rem;margin-bottom:5px}
+  .bar .track{height:12px;background:var(--panel2);border:1px solid var(--border);border-radius:999px;overflow:hidden}
+  .bar .fill{height:100%;border-radius:999px}
+  footer{border-top:1px solid var(--border);padding:40px 0 60px;color:var(--muted);font-size:.9rem}
+  footer .stack{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 20px}
+  footer .stack span{background:var(--panel);border:1px solid var(--border);border-radius:7px;padding:4px 10px;font-size:.8rem;color:var(--text)}
+  .scope{background:var(--panel);border:1px solid var(--border);border-left:3px solid var(--accent2);border-radius:10px;padding:16px 18px;margin:8px 0 24px;color:var(--muted);font-size:.9rem}
+</style>
+</head>
+<body>
+<nav>
+  <div class="wrap">
+    <div class="brand">Cloud IAM Lab <span>AWS</span></div>
+    <a class="link" href="#why">Why</a>
+    <a class="link" href="#architecture">Architecture</a>
+    <a class="link" href="#phases">Phases</a>
+    <a class="link" href="#attack">Attack simulation</a>
+    <a class="link" href="#posture">Posture</a>
+    <a class="link" href="#controls">Controls</a>
+    <a class="ghb" href="https://github.com/Amitdeb00731/cloud-iam-lab-aws" target="_blank" rel="noopener">GitHub ↗</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="kick">Cloud security · Identity &amp; access · Technology risk</div>
+    <h1>Securing an AWS account where identity is the perimeter</h1>
+    <p class="sub">A bank-style AWS account built so that a compromised login is contained and seen: no standing privilege, administrative access elevated just in time through MFA, data closed by default, and a five-technique attack simulation that proves each control holds.</p>
+    <div class="chips">
+      <div class="chip"><b>6</b> phases, built as code</div>
+      <div class="chip"><b>5</b> attack techniques simulated and scored</div>
+      <div class="chip">posture <b>53 → 95%</b></div>
+      <div class="chip">no standing admin, <b>MFA-gated</b> elevation</div>
+    </div>
+    <div class="btns">
+      <a class="btn primary" href="#phases">Explore the build</a>
+      <a class="btn ghost" href="https://github.com/Amitdeb00731/cloud-iam-lab-aws" target="_blank" rel="noopener">View the repository</a>
+    </div>
+    <p class="note">The question the lab sets out to answer: if an identity were compromised in this account, would the controls hold, and would the activity be seen. Every control is built as code and every claim is cited to evidence under <code>evidence/</code>.</p>
+  </div>
+</header>
+
+<section class="section" id="why">
+  <div class="wrap">
+    <h2>The question it answers</h2>
+    <p class="lead">Banks run large estates on AWS, and in the cloud the perimeter is identity, not the network. Most cloud incidents start with a credential: it is sprayed, phished, or found over-privileged, and from there an attacker reaches data or takes control of the account. Once an attacker holds a valid login, network defences are largely bypassed.</p>
+    <div class="grid cols4">
+      <div class="card"><span class="ico">🪪</span><h3>Identity is the perimeter</h3><p>A daily login with no power of its own; stronger access is borrowed through MFA-gated roles, never held, and constrained by service control policies.</p></div>
+      <div class="card"><span class="ico">⏱️</span><h3>No standing privilege</h3><p>Administrator rights are assumed for a capped one-hour window and dropped. The account root is credential-less, brokered from the management account.</p></div>
+      <div class="card"><span class="ico">🔒</span><h3>Data closed by default</h3><p>Sensitive data is private, encrypted with a key the account controls, reachable only over a private VPC path, and cannot be silently exposed.</p></div>
+      <div class="card"><span class="ico">👁️</span><h3>See it happen</h3><p>Every action is recorded in CloudTrail and queryable in Athena, GuardDuty adds managed detection, and five attacker techniques were simulated and scored.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="architecture">
+  <div class="wrap">
+    <h2>Architecture</h2>
+    <p class="lead">Guardrails live in the management account; the access model and every resource live in the workload account. An attacker who compromises a credential still meets MFA-gated elevation, a network with no internet path to the data, encryption under a key they do not control, and an audit trail that records the attempt.</p>
+    <div class="grid cols2" style="align-items:start">
+      <figure class="diagram">
+        <div class="mermaid">
+flowchart TB
+  subgraph MGMT["Management account (payer + org admin)"]
+    ORGS["AWS Organizations"]
+    CRA["Centralized root access<br/>MFA on management root"]
+    BASE["AWS-managed baseline SCPs"]
+  end
+  CUSTOM["Custom SCPs on Workloads OU<br/>one Region · no-disable-security · MFA"]
+  subgraph MEMBER["Workload account (eu-north-1)"]
+    ACCESS["operator + three MFA-gated roles"]
+    RES["S3 · KMS · VPC · CloudTrail · GuardDuty"]
+    MROOT["Member root<br/>credential-less"]
+  end
+  ORGS --> CUSTOM --> MEMBER
+  BASE -. inherited .-> MEMBER
+  CRA -. brokers root .-> MROOT
+  classDef b fill:#161b22,stroke:#30363d,color:#e6edf3;
+  class ORGS,CRA,BASE,ACCESS,RES,MROOT b;
+        </div>
+        <figcaption>Organisation and account topology.</figcaption>
+      </figure>
+      <figure class="diagram">
+        <div class="mermaid">
+flowchart TB
+  ATT["Stolen-credential actor"]
+  SCPZ["SCP guardrails<br/>Region · MFA · no-disable-security"]
+  IDB["Identity boundary<br/>MFA-gated roles, no standing admin"]
+  EP["Network: VPC, no internet gateway<br/>S3 gateway endpoint only"]
+  BKT["Data: S3 BPA, TLS-only, prefix policy<br/>KMS CMK guards decryption"]
+  LOGB["Audit: CloudTrail, Athena, GuardDuty"]
+  ATT -->|must pass| SCPZ --> IDB
+  IDB -->|MFA + AssumeRole| EP --> BKT
+  IDB -. all actions logged .-> LOGB
+  classDef b fill:#161b22,stroke:#30363d,color:#e6edf3;
+  class ATT,SCPZ,IDB,EP,BKT,LOGB b;
+        </div>
+        <figcaption>Trust boundaries: what an action must cross to reach the data.</figcaption>
+      </figure>
+    </div>
+    <p class="note">The full set of topology, identity-flow, data-protection, visibility, detection, posture and trust-boundary diagrams is in <code>docs/architecture-diagrams.md</code>; the Terraform in <code>iac/terraform/</code> is the source of truth.</p>
+  </div>
+</section>
+
+<section class="section" id="phases">
+  <div class="wrap">
+    <h2>The six phases</h2>
+    <p class="lead">Each phase in the order it was built: the goal, what was built, how it was proven, the control it maps to, and the evidence. Select a phase.</p>
+    <div class="rail" id="rail"></div>
+    <div class="detail" id="detail"></div>
+  </div>
+</section>
+
+<section class="section" id="how">
+  <div class="wrap">
+    <h2>How the controls hold</h2>
+    <p class="lead">The daily identity holds no power of its own; it can only request a role, and the role answers only when the sign-in carried MFA. The controls are layered, so a compromised login meets a series of independent barriers rather than a single gate.</p>
+    <div class="grid cols2" style="align-items:start">
+      <figure class="diagram">
+        <div class="mermaid">
+sequenceDiagram
+  actor U as operator
+  participant STS as AWS STS
+  participant R as Lab role
+  U->>U: Sign in, password + MFA
+  Note over U: No standing access
+  U->>STS: AssumeRole (ReadOnly / Contributor / AdminJIT)
+  STS->>STS: Trust check: MFA present?
+  alt MFA present
+    STS-->>R: Temporary credentials
+    Note over R: AdminJIT = admin for 1 hour, then dropped
+  else MFA absent
+    STS-->>U: AccessDenied
+  end
+        </div>
+        <figcaption>Just-in-time elevation, gated by MFA and logged.</figcaption>
+      </figure>
+      <figure class="diagram">
+        <div class="mermaid">
+flowchart LR
+  A["Stolen or guessed login"]
+  B["MFA check<br/>a password alone is not enough"]
+  C["No standing admin<br/>borrowed for one hour"]
+  D["Data closed by default<br/>private, encrypted"]
+  E["Logged and alerted<br/>every step recorded"]
+  A --> B --> C --> D --> E
+  classDef b fill:#161b22,stroke:#30363d,color:#e6edf3;
+  class A,B,C,D,E b;
+        </div>
+        <figcaption>Layers of defence: losing one login does not mean losing the account.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="attack">
+  <div class="wrap">
+    <h2>The attack simulation</h2>
+    <p class="lead">Five common attacker techniques were run as benign actions against the account's own test identities, in the order a real intrusion would follow, each mapped to MITRE ATT&amp;CK and scored honestly. Four are detected outright; one is partial, with the reason stated. Each detection exists as an Athena query and a portable Sigma rule, so the same logic moves to another SIEM.</p>
+    <div class="legend">
+      <span><i class="sw" style="background:var(--detected)"></i>Detected</span>
+      <span><i class="sw" style="background:var(--partial)"></i>Partial (reason stated)</span>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>#</th><th>ATT&amp;CK</th><th>Technique</th><th>Tactic</th><th>Primary source</th><th>Score</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>T1110.003</td><td><b>Password spraying</b></td><td>Credential Access</td><td>CloudTrail <code>ConsoleLogin</code></td><td><span class="score detected">Detected</span></td></tr>
+          <tr><td>2</td><td>T1078.004</td><td><b>Valid account, unusual source</b></td><td>Initial Access</td><td>ConsoleLogin + GuardDuty</td><td><span class="score partial">Partial</span></td></tr>
+          <tr><td>3</td><td>T1098.003</td><td><b>Admin granted outside JIT</b></td><td>Privilege Escalation</td><td>CloudTrail <code>AttachUserPolicy</code></td><td><span class="score detected">Detected</span></td></tr>
+          <tr><td>4</td><td>T1098.001</td><td><b>New long-lived credential</b></td><td>Persistence</td><td>CloudTrail <code>CreateAccessKey</code></td><td><span class="score detected">Detected</span></td></tr>
+          <tr><td>5</td><td>T1530</td><td><b>Data from cloud storage</b></td><td>Collection</td><td>Bucket policy + S3 data event</td><td><span class="score detected">Detected</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Technique 2 is scored <b>partial</b>, not detected: a genuine new-source sign-in could not be staged in a single-location lab, so it relies on the GuardDuty managed layer, whose alerting was separately proven to reach an inbox. In a real estate with many users and locations it would score as detected. One honest finding from the build: AWS masks non-existent usernames as <code>HIDDEN_DUE_TO_SECURITY_REASONS</code>, so a spray against unknown accounts is caught on volume and a spray against known accounts on the distinct-account branch.</p>
+  </div>
+</section>
+
+<section class="section" id="posture">
+  <div class="wrap">
+    <h2>Security posture, before and after</h2>
+    <p class="lead">The account's configuration was measured against the AWS Foundational Security Best Practices standard, before and after the control work, with the highest-weight findings remediated as code.</p>
+    <div class="posture">
+      <div class="bars">
+        <div class="bar"><div class="lab"><span>Baseline</span><span>53%</span></div><div class="track"><div class="fill" style="width:53%;background:var(--partial)"></div></div></div>
+        <div class="bar"><div class="lab"><span>After remediation</span><span>95%</span></div><div class="track"><div class="fill" style="width:95%;background:var(--detected)"></div></div></div>
+      </div>
+      <p style="flex:1 1 300px;min-width:260px;color:var(--muted);font-size:.92rem;margin:0">318 controls passed and 17 failed, the 17 being the documented accepted set of controls that depend on paid services or workloads the environment deliberately does not run. This is a health measure of configuration against best practice, not a certification; part of the rise reflects Security Hub evaluating a wider control set over the period, many of which pass by default for services the lab does not use. The honest reading is in <code>docs/05-posture.md</code>.</p>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="controls">
+  <div class="wrap">
+    <h2>Controls mapped to frameworks</h2>
+    <p class="lead">Each control domain maps to the access-management expectations a bank's controls function checks: the AWS Foundational Security Best Practices standard, the NIST Cyber Security Framework, and the IT general controls behind them, framed against UK operational resilience (PRA and FCA).</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Control domain</th><th>Mechanism</th><th>NIST CSF</th><th>IT general control</th></tr></thead>
+        <tbody>
+          <tr><td><b>Provisioning (JML)</b></td><td>IAM roles and inline policy as code</td><td>PR.AC-1</td><td>Access provisioning</td></tr>
+          <tr><td><b>Privileged access</b></td><td>Just-in-time AdminJIT, one-hour cap, MFA, credential-less root</td><td>PR.AC-4</td><td>Privileged access management</td></tr>
+          <tr><td><b>Least privilege &amp; SoD</b></td><td>Scoped roles, prefix-level data separation, three SCPs</td><td>PR.AC-4, PR.PT-3</td><td>Segregation of duties</td></tr>
+          <tr><td><b>Authentication</b></td><td>MFA on every assumption, one justified base key</td><td>PR.AC-7</td><td>Strong authentication</td></tr>
+          <tr><td><b>Data protection</b></td><td>BPA, TLS-only, VPC-endpoint-only, SSE-KMS CMK</td><td>PR.DS-1, PR.DS-2</td><td>Data confidentiality</td></tr>
+          <tr><td><b>Monitoring &amp; detection</b></td><td>CloudTrail, Athena, GuardDuty, five scored detections</td><td>DE.CM-1, DE.AE-2</td><td>Logging and monitoring</td></tr>
+          <tr><td><b>Access review</b></td><td>Credential report + Access Analyzer, decision per identity</td><td>PR.AC-4, ID.GV</td><td>Access recertification</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">The full mapping for a technology-risk reader, with the expectation, what was implemented, the evidence and the production gap for each domain, is in <code>report/iam-model.md</code>; the business and operational-resilience framing is in <code>report/business-report.md</code>.</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <h2 style="font-size:1.2rem">Honest scope</h2>
+    <div class="scope">Everything runs in an AWS account I own, with test identities and synthetic data only, in a single European Region. It demonstrates the control design and the evidence behind it; it is not a production system, a real incident, or a compliance certification. The access model uses IAM roles with one base credential because the account could not expose Identity Center permission sets, so a production landing zone would front it with a central identity provider. The posture figure measures improvement against best practice, not compliance. One of the five detections is partial, relying on the managed detection layer, as noted above. These limitations are documented, not hidden.</div>
+    <div class="stack">
+      <span>AWS Organizations</span><span>IAM roles + SCP</span><span>STS AssumeRole</span><span>S3 + Block Public Access</span><span>KMS CMK</span><span>VPC endpoint</span><span>CloudTrail</span><span>Athena</span><span>GuardDuty</span><span>EventBridge + SNS</span><span>Security Hub (FSBP)</span><span>IAM Access Analyzer</span><span>Terraform</span><span>Sigma</span></div>
+    <p>Part of a portfolio by <b>Amit Kiran Deb</b>, aimed at cyber security and technology-risk roles in financial services. See <a href="report/">report/</a> for the incident report, IAM control mapping and business report, and <a href="docs/">docs/</a> for the six phase guides. <a href="https://github.com/Amitdeb00731">GitHub</a> · <a href="https://www.linkedin.com/in/amit-deb-038b642b5/">LinkedIn</a></p>
+  </div>
+</footer>
+
+<script>
+  const phases = [
+    {n:1,t:"Identity & access",tag:"IAM roles · JIT · SCP",
+     goal:"An account with no standing privilege, where administrative access is elevated just in time through MFA-gated roles.",
+     built:"An operator identity whose only permission is to assume three roles (ReadOnly, Contributor, AdminJIT), all sharing one trust policy that requires MFA; AdminJIT grants admin for a one-hour maximum. The account root is credential-less, brokered from the management account through centralized root access. Three service control policies bind the Workloads OU: one Region only, no disabling the audit path, and MFA on sensitive actions.",
+     proven:"Verified in an incognito session: operator is denied everywhere; after assuming ReadOnly it can read S3 only; after AdminJIT it holds admin for one hour; a role assumption without MFA returns AccessDenied.",
+     control:"Privileged access management, least privilege, segregation of duties, strong authentication.",
+     evidence:"evidence/phase1: role trust policy, SCPs attached, operator denied, read-only after switch, AdminJIT one-hour session."},
+    {n:2,t:"Data protection",tag:"S3 · KMS · VPC endpoint",
+     goal:"A storage bucket reachable only by an IAM principal over a private VPC path, encrypted with a customer-managed key, with a data-classification model.",
+     built:"An S3 bucket with all four Block Public Access settings on, a bucket policy that denies non-TLS requests, denies any request not arriving over the VPC endpoint, and restricts the confidential prefix to AdminJIT; classification prefixes public, internal and confidential; a VPC with no internet gateway and an S3 gateway endpoint; a KMS customer-managed key with rotation on and a tight key policy.",
+     proven:"The denials are the evidence: anonymous access denied by Block Public Access, a non-TLS request denied on SecureTransport, an off-path request refused with a 403 on aws:SourceVpce, and the confidential prefix readable only after assuming AdminJIT.",
+     control:"Data confidentiality, encryption at rest and in transit, network isolation.",
+     evidence:"evidence/phase2: public-access-block, bucket policy, encryption, off-path denied, confidential allowed vs denied."},
+    {n:3,t:"Visibility",tag:"CloudTrail · Athena · GuardDuty",
+     goal:"Every security-relevant signal in one queryable place, and a notable finding surfacing without polling.",
+     built:"A multi-region CloudTrail trail with log-file validation and SSE-KMS, writing management events and scoped S3 data events to a hardened, trail-only log bucket, queried in Athena. GuardDuty adds managed threat detection, routed through EventBridge and SNS to an email inbox.",
+     proven:"CloudTrail events queried in Athena over the cloudtrail_logs table; a GuardDuty finding delivered end to end to the inbox, so alerting is proven rather than assumed.",
+     control:"Logging and monitoring, audit trail, alerting.",
+     evidence:"evidence/phase3: CloudTrail config, GuardDuty enabled and a finding, the alert email, the telemetry coverage table."},
+    {n:4,t:"Simulate & detect",tag:"5 techniques · ATT&CK · Sigma",
+     goal:"Five cloud attack techniques validated against test identities, each mapped to MITRE ATT&CK, with an Athena detection and a portable Sigma rule, scored honestly.",
+     built:"Five detections as Athena SQL in detections/aws and portable Sigma rules in detections/sigma: password spraying, valid account from an unusual source, admin granted outside JIT, a new long-lived credential, and data read from storage.",
+     proven:"Each technique was generated as a benign action against a test identity and caught by its detection. Four are detected outright; technique 2 (unusual source) is partial and relies on the GuardDuty layer, scored honestly in the coverage matrix.",
+     control:"Detection engineering, mapped coverage.",
+     evidence:"evidence/phase4: one write-up per technique, the Athena screenshots, the coverage matrix."},
+    {n:5,t:"Posture & review",tag:"Security Hub · Access Analyzer",
+     goal:"Measure the posture, remediate the highest-weight findings as code, re-score, and run a documented access review.",
+     built:"AWS Config as the resource recorder, Security Hub against the AWS Foundational Security Best Practices standard, remediation as code in remediation.tf plus a KMS-encrypted trail; then an access review using the IAM credential report and IAM Access Analyzer.",
+     proven:"The posture moved from a 53 per cent baseline to 95 per cent (318 passed, 17 the documented accepted set). The access review recorded a decision per identity: operator and the three roles kept, root kept credential-less, and the two Access Analyzer findings reviewed and marked intended.",
+     control:"Posture management, configuration control, access recertification.",
+     evidence:"evidence/phase5: Security Hub before and after, Config recorder, Access Analyzer findings, credential report, access review."},
+    {n:6,t:"Report",tag:"Incident · IAM model · business",
+     goal:"Turn the build into the three documents a bank would expect: a technical incident report, an access-management control mapping, and a business report.",
+     built:"An incident report (reference IR-AWS-2026-01) that narrates the five techniques as one intrusion with a real timeline and an ATT&CK map; an IAM control write-up mapping six access-management domains for a technology-risk reader; and a business report in plain language with a layers-of-defence view and a UK operational-resilience (PRA/FCA) assessment.",
+     proven:"The whole build read as one intrusion, with an honest illustrative severity and a clear statement of what the controls held and where the production gaps are.",
+     control:"Governance, risk communication, operational resilience.",
+     evidence:"report/: incident-report.md, iam-model.md, business-report.md."}
+  ];
+  const rail=document.getElementById('rail'), detail=document.getElementById('detail');
+  phases.forEach((p,i)=>{
+    const b=document.createElement('button');
+    b.className='pnode'; b.dataset.i=i;
+    b.innerHTML=`<div class="n">Phase ${p.n}</div><div class="t">${p.t}</div><span class="dot"></span>`;
+    b.addEventListener('click',()=>select(i));
+    rail.appendChild(b);
+  });
+  function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+  function select(i){
+    document.querySelectorAll('.pnode').forEach(n=>n.classList.toggle('active',+n.dataset.i===i));
+    const p=phases[i];
+    detail.innerHTML=`
+      <div class="head"><h3>Phase ${p.n} — ${esc(p.t)}</h3><span class="tag">${esc(p.tag)}</span></div>
+      <dl class="dl">
+        <dt>Goal</dt><dd>${esc(p.goal)}</dd>
+        <dt>Built</dt><dd>${esc(p.built)}</dd>
+        <dt>Proven by</dt><dd>${esc(p.proven)}</dd>
+        <dt>Control</dt><dd>${esc(p.control)}</dd>
+        <dt>Evidence</dt><dd>${esc(p.evidence)}</dd>
+      </dl>`;
+  }
+  select(0);
+  mermaid.initialize({startOnLoad:true,theme:"dark",themeVariables:{
+    primaryColor:"#161b22",primaryTextColor:"#e6edf3",primaryBorderColor:"#30363d",
+    lineColor:"#58a6ff",secondaryColor:"#1c232c",tertiaryColor:"#161b22",fontSize:"14px"}});
+</script>
+</body>
+</html>
